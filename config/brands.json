@@ -1,0 +1,14 @@
+{
+  "_comment": "Per-brand behaviour (G2). 'default' applies to every brand; a brand entry overrides only the keys it lists. tone: friendly | formal. allowed_actions: any of reattempt, address, prepaid, rto (anything not allowed is handed to the ops desk). languages: en, hinglish, hi, ta (a customer writing in a language that is not listed gets the first listed language).",
+  "default": {
+    "tone": "friendly",
+    "languages": ["en", "hinglish", "hi", "ta"],
+    "allowed_actions": ["reattempt", "address", "prepaid", "rto"],
+    "agent_name": "Dellivery delivery assistant"
+  },
+  "brands": {
+    "Lenskart Lite": {"tone": "formal"},
+    "Wakefit": {"tone": "formal", "allowed_actions": ["reattempt", "address", "prepaid"]},
+    "Sugar Cosmetics": {"allowed_actions": ["reattempt", "address", "rto"]}
+  }
+}

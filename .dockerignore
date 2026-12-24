@@ -1,0 +1,8 @@
+.env
+.git
+*.db
+__pycache__
+.pytest_cache
+tests
+docs
+data/pack/ndr_events.jsonl

@@ -1,0 +1,39 @@
+# Render blueprint (https://render.com): New + > Blueprint > pick this repo.
+# Secrets are NOT in this file: Render asks for every `sync: false` value in its dashboard.
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: EVAL_HOOKS_ENABLED
+        value: "true"
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_API_KEY
+        sync: false
+      - key: OPS_PASSWORD
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DB_PATH
+        value: /tmp/ndr.db
+      - key: NLU_MODE
+        value: hybrid
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_PRICE_IN_PER_MTOK_USD
+        sync: false
+      - key: LLM_PRICE_OUT_PER_MTOK_USD
+        sync: false
+      - key: AUTO_START_LIMIT
+        value: "40"
+      - key: POLL_INTERVAL_SEC
+        value: "300"
