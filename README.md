@@ -7,7 +7,7 @@ console to watch, take over and measure.
 
 India AI Open, Round 2, Forward Deployed Engineer (Build).
 
-- Live link: `<add after deploy>`  ·  Ops console: `/console`  ·  Health: `/healthz`
+- Live link: https://dellivery-ndr-rescue-60dg.onrender.com  ·  Ops console: `/console`  ·  Health: `/healthz`
 - Discovery note: [docs/discovery.md](docs/discovery.md)  ·  Build log: [docs/build_log.md](docs/build_log.md)
 
 ## Architecture
@@ -51,13 +51,13 @@ which is why it runs with exactly one worker.
 |---|---|---|
 | M1 Discovery note | `docs/discovery.md` | Users, today's process, metrics, scope, risks |
 | M2 TMS integration | `app/tms.py` | Sliding-window limiter shared per key (27/min, 12 reserved for live chats), backoff with jitter on 5xx/timeouts, Retry-After on 429, pagination, outbox with a deterministic `Idempotency-Key` saved before sending |
-| M3 Conversation agent | `app/agent.py`, `app/nlu*.py`, `app/templates.py` | Opening question per reason code, reply in the customer's language, slot / address (pincode checked) / prepaid / RTO, read-back and YES before writing, one reminder, polite close on abuse |
+| M3 Conversation agent | `app/agent.py`, `app/nlu*.py`, `app/templates.py` | Opening question per reason code, reply in the customer's language, slot / address (pincode checked) / prepaid / RTO, read-back and YES before writing, one reminder, polite close on abuse. Once a chat is handed to ops the agent stays silent (only STOP is still acted on); a customer who replies after a no-reply hand-off is picked up again |
 | M4 Write-back and timeline | `app/tms.py`, `events` table | Re-attempt, address, payment-mode, RTO, opt-out. Every step (NDR received, messages, understanding, proposal, confirmation, each write attempt and result, hand-offs) is an event on the shipment |
 | M5 Ops console | `app/static/console.html`, `/api/ops/*` | Live list (needs-ops first), filters, conversation view, take over / return, reply, manual actions through the same idempotent path, metrics, TMS view |
 | M6 Safety | `app/pii.py`, `app/agent.py` | Masking before the LLM and in logs, masked PII in the console by default, templates cannot promise money, STOP calls opt-out, confirms once and blocks all later sends |
 | Test hooks | `app/main.py` | `POST /api/eval/conversations`, `POST /api/eval/conversations/{id}/messages`, behind `EVAL_HOOKS_ENABLED=true`, using the `tms_api_key` from the request; the reply returns after write-backs finish |
 | G1 Eval harness | `scripts/run_eval.py` | Replays the 300 samples through the real agent, scores outcomes, reports INR per rescued shipment |
-| G2 Per-brand config | `config/brands.json`, `app/brands.py` | Tone, allowed actions, languages; a disallowed action goes to ops |
+| G2 Per-brand config | `config/brands.json`, `app/brands.py` | Tone, allowed actions, languages; a disallowed action goes to ops. The shipped config restricts no action, because the brief names no brand-specific restriction |
 | Bonus: pincode check | `tms.check_pincode` | `GET /v1/pincodes/{pincode}` before proposing an address |
 | Bonus: Hindi / Tamil script | `app/templates.py` | Devanagari and Tamil-script replies |
 | Bonus: voice | not built | Out of scope; see the discovery note |
@@ -70,7 +70,7 @@ Needs Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                   # Windows: copy .env.example .env
-pytest                                                 # 121 tests, about 2 seconds, no network
+pytest                                                 # 132 tests, about 2 seconds, no network
 python -m scripts.run_eval --mode rules                # G1 harness without any LLM
 ```
 
@@ -203,7 +203,7 @@ app/
   db.py          SQLite schema                  static/       console.html, chat.html
 config/brands.json
 scripts/         probe_tms.py, smoke_test.py, run_eval.py, mock_tms.py
-tests/           121 tests
+tests/           132 tests
 docs/            discovery.md, build_log.md
 data/pack/       the pilot pack (samples used by the eval harness, events used by the mock)
 ```

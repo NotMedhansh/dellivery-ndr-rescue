@@ -240,8 +240,13 @@ async def handle_customer_message(conv_id: str, text: str) -> list[str]:
             "language": conv.get("language"), "proposal_kind": (conv.get("proposal") or {}).get("kind"),
             "known_values": [ship.get("customer_name"), ship.get("phone"), ship.get("line1")],
         }
-        if conv["mode"] == "human":
-            # After takeover the agent is silent. The one exception is legal: STOP is always honoured.
+        waiting_for_ops = conv["status"] == "handoff" and conv.get("handoff_reason") != "no_reply"
+        if conv["mode"] == "human" or waiting_for_ops:
+            # After a human takeover, or once the agent has told the customer "our team will reply here",
+            # the agent is silent: a later "yes" is an answer to a person, not consent to anything the agent
+            # might guess. The one exception is legal: STOP is always honoured.
+            # A "no_reply" hand-off is different: nobody promised a human, the customer was just silent,
+            # so when they finally write the agent picks the conversation up again (see _route).
             if nlu_rules.is_stop(text):
                 await _opt_out(turn)
             else:
@@ -325,8 +330,11 @@ async def _route(turn: Turn, und: Understanding, text: str) -> None:
         _handoff(turn, "customer_asked_for_human", say="handoff")
         return
     if conv["status"] == "handoff":
-        conv.update(status="active", handoff_reason=None)    # customer came back; the agent may continue
-        turn.event("resumed_after_handoff", {})
+        # only reachable for a "no_reply" hand-off (every other hand-off is kept silent by the caller)
+        conv.update(status="active", handoff_reason=None)
+        if conv.get("outcome") == "no_reply":
+            conv["outcome"] = None
+        turn.event("resumed_after_no_reply", {})
     if conv["status"] == "resolved":
         await _after_resolved(turn, und)
         return

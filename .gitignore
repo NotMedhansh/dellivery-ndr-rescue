@@ -11,3 +11,4 @@ data/*.db*
 probe_output.json
 eval_report.json
 .DS_Store
+*.log

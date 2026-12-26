@@ -1,14 +1,27 @@
 {
-  "_comment": "Per-brand behaviour (G2). 'default' applies to every brand; a brand entry overrides only the keys it lists. tone: friendly | formal. allowed_actions: any of reattempt, address, prepaid, rto (anything not allowed is handed to the ops desk). languages: en, hinglish, hi, ta (a customer writing in a language that is not listed gets the first listed language).",
+  "_comment": "Per-brand behaviour (G2). 'default' applies to every brand; a brand entry overrides only the keys it lists. tone: friendly | formal. allowed_actions: any of reattempt, address, prepaid, rto (anything not allowed is handed to the ops desk). languages: en, hinglish, hi, ta (a customer writing in a language that is not listed gets the first listed language). The pilot brief gives no brand-specific restrictions, so no brand removes an action here. To restrict one, give that brand an allowed_actions list without the action (for example without rto); the agent then hands such requests to the ops desk.",
   "default": {
     "tone": "friendly",
-    "languages": ["en", "hinglish", "hi", "ta"],
-    "allowed_actions": ["reattempt", "address", "prepaid", "rto"],
+    "languages": [
+      "en",
+      "hinglish",
+      "hi",
+      "ta"
+    ],
+    "allowed_actions": [
+      "reattempt",
+      "address",
+      "prepaid",
+      "rto"
+    ],
     "agent_name": "Dellivery delivery assistant"
   },
   "brands": {
-    "Lenskart Lite": {"tone": "formal"},
-    "Wakefit": {"tone": "formal", "allowed_actions": ["reattempt", "address", "prepaid"]},
-    "Sugar Cosmetics": {"allowed_actions": ["reattempt", "address", "rto"]}
+    "Lenskart Lite": {
+      "tone": "formal"
+    },
+    "Wakefit": {
+      "tone": "formal"
+    }
   }
 }

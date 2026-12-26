@@ -64,3 +64,17 @@ Found by trying messages outside the 300 samples, fixed in app/nlu_rules.py, wit
 - "ok but not morning" was taken as choosing morning.
 - "I already paid online" offered a switch to prepaid.
 - "my brother ordered it, I will take it tomorrow" was treated as off-topic.
+
+## Live review and fixes, 26 Dec 2026 (third Claude session)
+Found on the deployed app and by reading the pushed code; fixed by Claude with my approval, tests added (132 pass):
+- **Agent woke up after a hand-off.** A Wakefit customer said "I didn't order this. Cancel it.", was handed to ops
+  (brand config disallowed RTO), then said "yes". The agent treated that as "yes, deliver it" and, replayed locally,
+  went on to book a re-attempt for someone who had asked to cancel. Cause: any customer message after any hand-off
+  re-activated the agent. Fix: after a hand-off the agent is silent until ops return the chat; STOP is still
+  honoured. The one exception is a "no reply" hand-off, where the customer was never promised a person.
+  An earlier attempt at this fix (another assistant, not approved by me, never pushed) silenced the no-reply case
+  too, which would have dropped late repliers; its regression test was kept and extended.
+- **Brand rules nobody asked for.** `config/brands.json` blocked RTO for Wakefit and prepaid for Sugar Cosmetics.
+  Those were illustrative values written by the AI in the first session, not from the brief. 54 of the 2,000 seeded
+  NDRs would have been handed to ops for no reason. The restrictions are removed; the mechanism and its test stay.
+- Not re-verified after this change at the time of writing: the live deployment. Rerun `scripts/smoke_test.py`.

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app import agent, db, timeutil, tms
+from app import agent, brands, db, timeutil, tms
 from app.config import settings
 from scripts.run_eval import FakeTMS
 from tests.conftest import run
@@ -259,12 +259,75 @@ def test_release_returns_control_to_the_agent(fake):
     assert "YES" in say(cid, "tomorrow evening")[0]
 
 
-def test_brand_config_disallowed_action_goes_to_ops_and_formal_tone(fake):
-    cid = start("CUSTOMER_REFUSED", "en", brand="Wakefit")        # config/brands.json: no rto for Wakefit
+@pytest.fixture
+def strict_brand(tmp_path):
+    """A brand config with a restriction (the shipped config has none): Wakefit may not confirm an RTO."""
+    path = tmp_path / "brands.json"
+    path.write_text(json.dumps({"brands": {"Wakefit": {"tone": "formal", "allowed_actions": ["reattempt", "address", "prepaid"]}}}))
+    saved = settings.brands_path
+    settings.brands_path = str(path)
+    brands.load(force=True)
+    yield
+    settings.brands_path = saved
+    brands.load(force=True)
+
+
+def test_brand_config_disallowed_action_goes_to_ops_and_formal_tone(fake, strict_brand):
+    cid = start("CUSTOMER_REFUSED", "en", brand="Wakefit")
     assert db.one("SELECT text FROM messages WHERE conversation_id=?", (cid,))["text"].startswith("Hello Ravi,")
     say(cid, "cancel it, I do not want it")
     conv = agent.load_conv(cid)
     assert conv["status"] == "handoff" and conv["handoff_reason"] == "brand_disallows_rto" and fake.writes == []
+
+
+def test_shipped_brand_config_restricts_no_action(fake):
+    for brand in ("Wakefit", "Sugar Cosmetics", "Lenskart Lite", "boAt"):
+        assert set(brands.for_brand(brand)["allowed_actions"]) == {"reattempt", "address", "prepaid", "rto"}
+    cid = start("CUSTOMER_REFUSED", "en", brand="Wakefit")
+    say(cid, "I didn't order this. Cancel it.")
+    say(cid, "yes")
+    assert [w["kind"] for w in fake.writes] == ["rto"]
+
+
+def test_customer_reply_after_rto_handoff_cannot_resume_as_reattempt(fake, strict_brand):
+    cid = start("CUSTOMER_REFUSED", "en", brand="Wakefit")
+    say(cid, "I didn't order this. Cancel it.")
+    conv = agent.load_conv(cid)
+    assert conv["status"] == "handoff" and conv["handoff_reason"] == "brand_disallows_rto"
+    assert fake.writes == []
+
+    # A bare confirmation after handoff must stay with ops; it is not consent to reattempt.
+    assert say(cid, "yes") == []
+    assert say(cid, "tomorrow evening") == [] and say(cid, "yes") == []
+    conv = agent.load_conv(cid)
+    assert conv["status"] == "handoff" and conv["handoff_reason"] == "brand_disallows_rto"
+    assert conv["outcome"] == "needs_ops" and fake.writes == []
+
+
+def test_after_asking_for_a_human_the_agent_stays_silent_until_ops_release_it(fake):
+    cid = start("CUSTOMER_NOT_REACHABLE", "en")
+    assert len(say(cid, "I want to talk to a human")) == 1
+    assert say(cid, "ok") == [] and say(cid, "tomorrow morning") == [] and fake.writes == []
+    assert len(say(cid, "STOP")) == 1 and fake.writes[-1]["kind"] == "opt_out"      # STOP still works
+
+
+def test_ops_can_return_a_handed_off_chat_to_the_agent(fake):
+    cid = start("CUSTOMER_NOT_REACHABLE", "en")
+    say(cid, "get me a human")
+    run(agent.release(cid))
+    assert "YES" in say(cid, "tomorrow evening")[0]
+
+
+def test_customer_who_replies_after_a_no_reply_handoff_is_picked_up_by_the_agent(fake, env):
+    cid = start("CUSTOMER_NOT_REACHABLE", "en")
+    for minutes in (31, 61):
+        env.now += timedelta(minutes=minutes)
+        run(agent.run_timers())
+    assert agent.load_conv(cid)["handoff_reason"] == "no_reply"
+    assert "YES" in say(cid, "sorry, was busy. tomorrow evening")[0]
+    say(cid, "yes")
+    conv = agent.load_conv(cid)
+    assert [w["kind"] for w in fake.writes] == ["reattempt"] and conv["outcome"] == "reattempt_scheduled"
 
 
 def test_tms_outage_never_claims_success_and_outbox_finishes_later(env):
