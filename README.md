@@ -7,8 +7,45 @@ console to watch, take over and measure.
 
 India AI Open, Round 2, Forward Deployed Engineer (Build).
 
-- Live link: https://dellivery-ndr-rescue-60dg.onrender.com  ·  Ops console: `/console`  ·  Health: `/healthz`
-- Discovery note: [docs/discovery.md](docs/discovery.md)  ·  Build log: [docs/build_log.md](docs/build_log.md)
+- Live link: https://dellivery-ndr-rescue-60dg.onrender.com
+- Architecture, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Discovery note: [docs/discovery.md](docs/discovery.md)  ·  AI usage and build log: [docs/build_log.md](docs/build_log.md)
+
+## Try it (no setup)
+
+| What | Where | Login |
+|---|---|---|
+| Ops console | https://dellivery-ndr-rescue-60dg.onrender.com/console | Password: `Password@200` |
+| Customer chat | In the console, open a conversation and click "Open customer chat" | None (the link is the key) |
+| Test hooks | `POST /api/eval/conversations`, `POST /api/eval/conversations/{id}/messages` | None; send your own `tms_api_key` |
+| Health | https://dellivery-ndr-rescue-60dg.onrender.com/healthz | None |
+
+In the console, "+ Test NDR" creates a fresh NDR in the TMS sandbox and opens its chat. All customer data is the
+sandbox's synthetic data, and is masked in the console until you click "Show personal data".
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Discovery note | Done: `docs/discovery.md` |
+| M2 TMS client: retries, rate limit, pagination, idempotent writes | Done. Verified against the real sandbox |
+| M3 Conversation agent, 4 languages, confirm before write, one reminder | Done. Reminder timing verified in tests only |
+| M4 Write-back (re-attempt, address, prepaid, RTO, opt-out) and timeline | Done. All five writes verified on the live link |
+| M5 Ops console: live list, filters, takeover, manual actions, metrics | Done |
+| M6 Safety: PII masking, no promises, STOP | Done |
+| Test hooks | Done, paths and bodies exactly as specified |
+| G1 Eval harness and INR per rescue | Done: `scripts/run_eval.py` |
+| G2 Per-brand config | Done: `config/brands.json` |
+| Bonus: pincode serviceability check | Done |
+| Bonus: Hindi and Tamil script replies | Done (no native review yet) |
+| Bonus: outbound voice | Not built |
+
+## AI usage log
+
+Almost all of the code was written with Claude (Anthropic) across three sessions; I ran the real-TMS probe, the
+deployment, the Gemini setup and the live tests, and decided which fixes to accept. At runtime an LLM
+(`gemini-3.1-flash-lite`) only classifies a masked customer message into JSON. The full record, including what
+broke and one AI change I rejected, is in [docs/build_log.md](docs/build_log.md).
 
 ## Architecture
 
@@ -167,26 +204,24 @@ All are documented in [.env.example](.env.example). The ones that matter most:
 | `AUTO_START_LIMIT` | How many polled NDRs get a conversation automatically (the rest wait in "Not contacted yet") |
 | `OPT_OUT_SCOPE` | `phone` (default) or `shipment`; see the note in `.env.example` |
 
-## What is not verified
+## What is verified, and what is not
 
-Everything in this repo was run against a local mock, not the real services. Specifically:
+Verified on the live link against the real TMS sandbox (26 Dec, `scripts/smoke_test.py`, 8 scenarios): re-attempt
+(including a Sunday request moved to Monday), address update after a rejected pincode, prepaid switch, RTO, discount
+refusal, abuse close, off-topic steering and STOP. Each expected TMS state was read back from the TMS.
 
-1. **Real TMS response formats.** Unknown. The client tolerates several shapes; the mock's shapes are guesses.
-   Run `probe_tms.py` and compare.
-2. **How the real TMS answers a repeated Idempotency-Key** (same 200? a 409?). The client treats a 409 on a
-   retry as "already applied"; a 409 on a first attempt as a rejection. Check with `probe_tms.py --writes`.
-3. **Accepted values for the RTO `reason`** and whether `city` must match the new pincode on an address update.
-   The client sends `customer_refused` and the shipment's existing city.
-4. **Webhook payload shape and registration.** Polling does not depend on it.
-5. **Whether sandbox-created NDRs share one phone number** (decides `OPT_OUT_SCOPE`).
-6. **The LLM path with a real model.** Tested only with a fake model. Accuracy, latency and cost with a real
-   provider are unmeasured until you run `run_eval` with a key.
-7. **Deployment.** The Dockerfile and `render.yaml` were written but never built or deployed.
-8. **Hidden-test accuracy.** 300/300 on the samples in rules-only mode is a regression check on data the rules
+Not verified:
+
+1. **Hidden-test accuracy.** 300/300 on the samples in rules-only mode is a regression check on data the rules
    were tuned on, not an estimate for unseen conversations.
-9. **Hindi and Tamil wording.** Written without native review; the Tamil in particular should be read by a
-   native speaker before real customers see it.
-10. **Load.** One process and SQLite are fine for the pilot volume here; nothing was load tested.
+2. **LLM failures on the live app.** Malformed output and outages are tested only with a fake model; the code falls
+   back to the rule parser.
+3. **Reminder and no-reply hand-off in real time.** Tested with a fake clock.
+4. **City on an address update.** The agent keeps the shipment's existing city with the new pincode.
+5. **Webhook delivery.** Polling does not depend on it.
+6. **Hindi and Tamil wording.** No native review.
+7. **Cost per rescue.** Shows INR 0 because the LLM is on a free tier.
+8. **Load.** One process and SQLite; nothing was load tested.
 
 ## Repository layout
 
@@ -205,5 +240,6 @@ config/brands.json
 scripts/         probe_tms.py, smoke_test.py, run_eval.py, mock_tms.py
 tests/           132 tests
 docs/            discovery.md, build_log.md
+ARCHITECTURE.md  diagram, data model, trade-offs
 data/pack/       the pilot pack (samples used by the eval harness, events used by the mock)
 ```
